@@ -1,4 +1,6 @@
-import { Controller, Get, Post, Body, Put, Param, Req, Res, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Put, Param, Req, Res, Query, UseGuards, UseInterceptors, UploadedFile, HttpException, HttpStatus } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { PassesService } from './passes.service';
 import { CreatePassDto } from './dto/create-pass.dto';
 import { PassStatus, UpdatePassDto } from './dto/update-pass.dto';
@@ -22,11 +24,13 @@ export class PassesController {
   @Get("getByHostel/:id")
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.WARDEN, UserRole.CARETAKER)
-  async getByHostel(@Param('id') id: string) {
-    return await this.passesService.getByHostel(id);
+  async getByHostel(@Param('id') id: string, @Req() req: any) {
+    return await this.passesService.getByHostel(id, req.user.email);
   }
 
   @Get("getByStatus/:status")
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.WARDEN, UserRole.CARETAKER)
   async getByStatus(@Param('status') status: PassStatus) {
     return await this.passesService.getByStatus(status);
   }
@@ -41,8 +45,8 @@ export class PassesController {
   @Get("getByHostelStatus/:id/:status")
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.WARDEN, UserRole.CARETAKER)
-  async getByHostelStatus(@Param('id') id: string, @Param('status') status: PassStatus) {
-    return await this.passesService.getByHostelStatus(id, status);
+  async getByHostelStatus(@Param('id') id: string, @Param('status') status: PassStatus, @Req() req: any) {
+    return await this.passesService.getByHostelStatus(id, status, req.user.email);
   }
 
   @Get("getPassActions")
@@ -104,6 +108,20 @@ export class PassesController {
   async checkout(@Param('id') id: string) {
     return await this.passesService.checkout(id);
   }
+
+  @Post('RejectProxy')
+  @UseGuards(SecuritySignatureGuard)
+  @UseInterceptors(FileInterceptor('photo', { storage: memoryStorage() }))
+  async rejectProxy(
+    @Body('qr') qr: string,
+    @UploadedFile() photo: Express.Multer.File,
+  ) {
+    if (!qr || !photo) {
+      throw new HttpException('qr and photo are required', HttpStatus.BAD_REQUEST);
+    }
+    return this.passesService.rejectProxy(qr, photo.buffer, photo.mimetype);
+  }
+
   @Get('parent/respond')
   async parentRespond(@Query('token') token: string, @Query('action') action: string, @Res() res: any) {
     if (!token || (action !== 'approve' && action !== 'reject')) {

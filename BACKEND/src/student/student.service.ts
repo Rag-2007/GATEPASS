@@ -4,10 +4,19 @@ import { AuthService } from '../auth/auth.service';
 import { UserRole } from '../auth/dto/login.dto';
 import { StudentRepository } from './student.repository';
 import { AuthRepository } from '../auth/auth.repository';
+import { HostelRepository } from '../hostel/hostel.repository';
 
 @Injectable()
 export class StudentService {
-    constructor(public authservice : AuthService , public studentrepo : StudentRepository , public authrepo : AuthRepository){}
+    constructor(public authservice : AuthService , public studentrepo : StudentRepository , public authrepo : AuthRepository, public hostelrepo: HostelRepository){}
+
+    private async resolveCallerBlock(email: string): Promise<string> {
+        const user = await this.authrepo.findUserByEmail(email);
+        if (!user) throw new NotFoundException('Not found');
+        const hostel = await this.hostelrepo.findByUserId(user.Id);
+        if (!hostel) throw new NotFoundException('Not found');
+        return hostel.Block_Id;
+    }
 
     private convertDriveLink(driveUrl: string): string {
         const match = driveUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
@@ -18,7 +27,11 @@ export class StudentService {
         return driveUrl;
     }
 
-    async addStudent(body: AddStudentDto) {
+    async addStudent(body: AddStudentDto, callerEmail: string) {
+        const callerBlock = await this.resolveCallerBlock(callerEmail);
+        if (body.Block_Id !== callerBlock) {
+            throw new NotFoundException('Not found');
+        }
         const existing = await this.studentrepo.findByRollNo(body.Roll_NO,);
         if (existing) {
             throw new BadRequestException(
@@ -54,12 +67,11 @@ export class StudentService {
         return {message: 'Student added successfully',userId};
     }
 
-    async deleteStudent(RollNo:string){
+    async deleteStudent(RollNo: string, callerEmail: string) {
+        const callerBlock = await this.resolveCallerBlock(callerEmail);
         const existing = await this.studentrepo.findByRollNo(RollNo);
-        if (!existing) {
-            throw new BadRequestException(
-                'Roll number dosent exists',
-            );
+        if (!existing || existing.Block_Id !== callerBlock) {
+            throw new NotFoundException('Not found');
         }
         const userId = existing.User_Id;
         await this.studentrepo.deleteStudent(RollNo);
@@ -134,7 +146,11 @@ export class StudentService {
         }));
     }
 
-    async getByHostel(HostelID: string) {
+    async getByHostel(HostelID: string, callerEmail: string) {
+        const callerBlock = await this.resolveCallerBlock(callerEmail);
+        if (HostelID !== callerBlock) {
+            throw new NotFoundException('Not found');
+        }
         const students = await this.studentrepo.getByHostelWithUser(HostelID);
         if (students.length === 0) {
             throw new NotFoundException(

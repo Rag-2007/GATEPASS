@@ -1,15 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { type Href, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, TextInput, View, Alert } from 'react-native';
 
 import { portalImages } from '../../assets';
 import { loginWarden, BASE_URL } from '../../api/wardenApi';
 import { saveTokens } from '../../utils/tokenStore';
+import { triggerWardenLogin } from '../../utils/logoutSignal';
 import { styles } from './AuthScreen.styles';
 
 export default function AuthScreen() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -25,7 +24,7 @@ export default function AuthScreen() {
     try {
       const { accessToken, refreshToken, UserID } = await loginWarden(email.trim(), password);
       await saveTokens(accessToken, refreshToken, UserID);
-      router.replace('/dashboard' as Href);
+      triggerWardenLogin();
     } catch (e: any) {
       setError(e?.message ?? 'Login failed. Check credentials.');
     } finally {

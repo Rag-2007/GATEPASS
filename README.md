@@ -7,8 +7,12 @@
 ---
 
 ## 🚀 Project Status
-> **Current Phase: Completed (Frontend & Backend Done) ✅**  
-> Both the backend APIs and all frontend applications (**Student**, **Security**, **Caretaker**, **Warden**) are fully built, integrated, and operational. This system is architected as a **highly stable, production-level** application incorporating advanced features for security, cryptographic signature verification, role-based workflows, automated disciplinary management, and an intuitive user experience.
+> **Current Phase: Completed & Deployed to Production ✅**  
+> All four mobile apps (**Student**, **Security**, **Caretaker**, **Warden**) and the **NestJS backend** are fully built, security-hardened, and operational.
+
+- **Backend:** Deployed on Google Cloud Run with serverless PostgreSQL (Neon) and object storage for proxy photo proofs.
+- **Frontend:** Built and distributed via Expo Application Services (EAS Build APKs & EAS OTA updates).
+- **Security:** Fully hardened — strict block-level tenant isolation, role guards, JWT authentication, and HMAC scanner verification.
 
 ---
 

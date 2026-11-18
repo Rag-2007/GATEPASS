@@ -1,10 +1,11 @@
 import { Controller, Get, Post, Put, Body, Req, Res, Query, UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { LoginDto } from './dto/login.dto';
+import { LoginDto, UserRole } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
-import { LogoutDto } from './dto/logout.dto';
 import { SignupDto } from './dto/signup.dto';
 import { JwtGuard } from './guard/jwt.guard';
+import { RolesGuard } from './guard/role.guard';
+import { Roles } from './guard/roles.decorator';
 
 @Controller('auth')
 export class AuthController {
@@ -12,6 +13,8 @@ export class AuthController {
     constructor(public authservice: AuthService) { }
 
     @Post('/signup')
+    @UseGuards(JwtGuard, RolesGuard)
+    @Roles(UserRole.WARDEN)
     async signupUser(@Body() body: SignupDto) {
         return await this.authservice.signup(body);
     }
@@ -31,8 +34,12 @@ export class AuthController {
     }
 
     @Post('/logout')
-    async logoutUser(@Body() body: LogoutDto) {
-        await this.authservice.deleteRefreshToken(body.userId);
+    @UseGuards(JwtGuard)
+    async logoutUser(@Req() req: any) {
+        const userId = await this.authservice.authrepo.findUID(req.user.email);
+        if (userId) {
+            await this.authservice.deleteRefreshToken(userId);
+        }
         return {
             message: 'Logged out successfully',
         };

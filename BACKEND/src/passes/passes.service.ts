@@ -11,6 +11,7 @@ import { BlockedService } from 'src/blocked/blocked.service';
 import { HostelRepository } from 'src/hostel/hostel.repository';
 import { ParentTokenRepository } from './parent-token.repository';
 import { MailService } from '../mail/mail.service';
+import { StorageService } from '../blocked/storage.service';
 
 @Injectable()
 export class PassesService {
@@ -26,13 +27,24 @@ export class PassesService {
         private readonly hostelRepository: HostelRepository,
         private readonly parentTokenRepository: ParentTokenRepository,
         private readonly mailService: MailService,
+        private readonly storageService: StorageService,
     ) { }
+
+    private async resolveCallerBlock(email: string): Promise<string> {
+        const user = await this.authRepository.findUserByEmail(email);
+        if (!user) throw new HttpException('Not found', HttpStatus.NOT_FOUND);
+        const hostel = await this.hostelRepository.findByUserId(user.Id);
+        if (!hostel) throw new HttpException('Not found', HttpStatus.NOT_FOUND);
+        return hostel.Block_Id;
+    }
 
     async getAllPasses(): Promise<any> {
         return await this.passesRepository.getAllPasses();
     }
 
-    async getByHostel(id: string): Promise<any> {
+    async getByHostel(id: string, callerEmail: string): Promise<any> {
+        const callerBlock = await this.resolveCallerBlock(callerEmail);
+        if (id !== callerBlock) throw new HttpException('Not found', HttpStatus.NOT_FOUND);
         return await this.passesRepository.getByHostel(id);
     }
 
@@ -53,7 +65,9 @@ export class PassesService {
         return await this.passesRepository.getMyPasses(rollNo);
     }
 
-    async getByHostelStatus(id: string, status: PassStatus): Promise<any> {
+    async getByHostelStatus(id: string, status: PassStatus, callerEmail: string): Promise<any> {
+        const callerBlock = await this.resolveCallerBlock(callerEmail);
+        if (id !== callerBlock) throw new HttpException('Not found', HttpStatus.NOT_FOUND);
         return await this.passesRepository.getByHostelStatus(id, status);
     }
 
@@ -148,16 +162,16 @@ export class PassesService {
             found = await this.passesRepository.getPassByQRId(id);
         }
         if (!found) {
-            throw new Error("Pass not found");
+            throw new HttpException('Pass not found', HttpStatus.NOT_FOUND);
         }
         if (found.Status === PassStatus.CHECKEDIN || found.Status === PassStatus.CHECKEDOUT) {
             throw new Error("Only processing pass can be cancelled");
         }
         const user = await this.authRepository.findUserByEmail(email);
         const uid = user ? user.Id : null;
-        const student = await this.studentRepository.findByRollNo(found.RollNo);
-        if (!student) {
-            throw new Error("Student not found");
+        const student = await this.studentRepository.findByUserId(uid);
+        if (!student || student.Roll_No !== found.RollNo) {
+            throw new HttpException('Pass not found', HttpStatus.NOT_FOUND);
         }
         const studentBlockId = student.Block_Id;
         this.passActionsRepository.createAction(found.passID, uid, 'STUDENT', `Pass Cancelled in ${studentBlockId}`).catch(() => { });
@@ -338,7 +352,8 @@ export class PassesService {
             throw new HttpException('Student record not found.', HttpStatus.NOT_FOUND);
         }
 
-        const expectedDateTime = new Date(`${found.Expected_Date}T${found.Expected_Time}:00`);
+        const istOffsetMs = 5.5 * 60 * 60 * 1000;
+        const expectedDateTime = new Date(new Date(`${found.Expected_Date}T${found.Expected_Time}:00Z`).getTime() - istOffsetMs);
         const now = new Date();
         if (now > expectedDateTime) {
             await this.studentRepository.incrementDefaulterAttempts(found.RollNo);
@@ -352,6 +367,7 @@ export class PassesService {
                             Roll_No: found.RollNo,
                             Hostel_id: student.Block_Id,
                             Blocked_Role_ID: hostel.CareTaker_Id,
+                            Reason: 'LATE_ARRIVAL',
                         });
                     }
                 } catch (_) { }
@@ -370,5 +386,33 @@ export class PassesService {
                 Block_Id: student.Block_Id,
             },
         };
+    }
+
+    async rejectProxy(qrId: string, photoBuffer: Buffer, mimeType: string): Promise<any> {
+        const found = await this.passesRepository.getPassByQRId(qrId);
+        if (!found) {
+            throw new HttpException('QR code not found.', HttpStatus.NOT_FOUND);
+        }
+        const student = await this.studentRepository.findByRollNo(found.RollNo);
+        if (!student) {
+            throw new HttpException('Student record not found.', HttpStatus.NOT_FOUND);
+        }
+        let proofUrl: string | null = null;
+        try {
+            proofUrl = await this.storageService.uploadImage(photoBuffer, mimeType);
+        } catch (_) {}
+        await this.passesRepository.cancelPass(found.passID);
+        this.passActionsRepository.createAction(found.passID, null, 'SECURITY', 'Proxy/Miscan detected - Pass cancelled and student blocked').catch(() => { });
+        const hostel = await this.hostelRepository.findById(student.Block_Id);
+        if (hostel) {
+            await this.blockedService.createBlocked({
+                Roll_No: found.RollNo,
+                Hostel_id: student.Block_Id,
+                Blocked_Role_ID: hostel.CareTaker_Id,
+                Reason: 'MISCAN_PROXY',
+                Proof_Url: proofUrl ?? undefined,
+            });
+        }
+        return { message: 'Student blocked for proxy/miscan', proofUrl };
     }
 }

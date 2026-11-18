@@ -105,6 +105,8 @@ model Blocked {
   Blocked_Role_ID String
   BlockedAt       DateTime  @default(now())
   UnblockedAt     DateTime?
+  Reason          String    @default("LATE_ARRIVAL")
+  Proof_Url       String?
   student         Student   @relation(fields: [Roll_No], references: [Roll_No])
   hostel          Hostel    @relation(fields: [Hostel_id], references: [Block_Id])
   blockedBy       User      @relation(fields: [Blocked_Role_ID], references: [Id])

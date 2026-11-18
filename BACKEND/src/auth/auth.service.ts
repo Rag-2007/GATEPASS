@@ -32,7 +32,7 @@ export class AuthService {
             Name: body.Name,
             Email: body.Email,
             PhoneNo: body.PhoneNo,
-            Role: body.role,
+            Role: 'STUDENT',
             Password_Hash: storedPassword,
             RefreshToken: null,
         });
@@ -104,8 +104,8 @@ export class AuthService {
         await this.authrepo.setRefreshToken(UserID, store);
     }
 
-    async deleteRefreshToken(UserID: string) {
-        console.log(UserID);
+    async deleteRefreshToken(UserID: string | null) {
+        if (!UserID) return;
         await this.authrepo.deleteToken(UserID);
     }
 
