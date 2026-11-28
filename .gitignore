@@ -30,6 +30,7 @@ web-build/
 # EAS & Secrets
 eas.json
 **/eas.json
+!FRONTEND/UnifiedGatepass/eas.json
 credentials.json
 **/credentials.json
 *.jks

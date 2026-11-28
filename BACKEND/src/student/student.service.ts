@@ -1,10 +1,15 @@
-import { Injectable , BadRequestException , NotFoundException } from '@nestjs/common';
+import {
+    BadRequestException,
+    Injectable,
+    NotFoundException,
+} from '@nestjs/common';
 import { AddStudentDto } from './dto/addstudent.dto';
 import { AuthService } from '../auth/auth.service';
 import { UserRole } from '../auth/dto/login.dto';
 import { StudentRepository } from './student.repository';
 import { AuthRepository } from '../auth/auth.repository';
 import { HostelRepository } from '../hostel/hostel.repository';
+import { findStudentPhotoUrl } from './student-photo';
 
 @Injectable()
 export class StudentService {
@@ -38,6 +43,15 @@ export class StudentService {
                 'Roll number already exists',
             );
         }
+        const encodedName = encodeURIComponent(body.Name);
+        let photoUrl = `https://ui-avatars.com/api/?background=0D1B2A&color=FFE38A&size=256&bold=true&name=${encodedName}`;
+
+        if (body.Photo_Url) {
+            photoUrl = this.convertDriveLink(body.Photo_Url);
+        } else {
+            photoUrl = await findStudentPhotoUrl(body.Roll_NO) ?? photoUrl;
+        }
+
         const res = await this.authservice.signup({
             Name: body.Name,
             Email: body.Email,
@@ -46,12 +60,7 @@ export class StudentService {
             role : UserRole.STUDENT,
         });
         const userId = res.UserID ;
-        const encodedName = encodeURIComponent(body.Name);
-        let photoUrl = `https://ui-avatars.com/api/?background=0D1B2A&color=FFE38A&size=256&bold=true&name=${encodedName}`;
-        
-        if (body.Photo_Url) {
-            photoUrl = this.convertDriveLink(body.Photo_Url);
-        }
+
         await this.studentrepo.addStudent({
             Roll_NO: body.Roll_NO,
             USER_ID: String(userId),

@@ -7,11 +7,12 @@ import { AuthRepository } from '../auth/auth.repository';
 import { StudentRepository } from '../student/student.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { Defaulter } from '../common/defaulter';
-import { BlockedService } from 'src/blocked/blocked.service';
-import { HostelRepository } from 'src/hostel/hostel.repository';
+import { BlockedService } from '../blocked/blocked.service';
+import { HostelRepository } from '../hostel/hostel.repository';
 import { ParentTokenRepository } from './parent-token.repository';
 import { MailService } from '../mail/mail.service';
 import { StorageService } from '../blocked/storage.service';
+import { findStudentPhotoUrl } from '../student/student-photo';
 
 @Injectable()
 export class PassesService {
@@ -284,13 +285,40 @@ export class PassesService {
             throw new HttpException('Student record not found.', HttpStatus.NOT_FOUND);
         }
 
+        let photoUrl = studentWithUser.Photo_Url ?? null;
+        if (!photoUrl || photoUrl.includes('ui-avatars.com')) {
+            try {
+                const drivePhotoUrl = await findStudentPhotoUrl(studentWithUser.Roll_No);
+                if (drivePhotoUrl) {
+                    photoUrl = drivePhotoUrl;
+                    try {
+                        await this.studentRepository.updateStudent(
+                            studentWithUser.Roll_No,
+                            { Photo_Url: drivePhotoUrl },
+                        );
+                    } catch (error) {
+                        console.warn(
+                            `Could not save the Drive photo URL for ${studentWithUser.Roll_No}`,
+                            error instanceof Error ? error.name : 'Unknown error',
+                        );
+                    }
+                }
+            } catch (error) {
+                console.warn(
+                    `Could not resolve a Drive photo for ${studentWithUser.Roll_No}: ${
+                        error instanceof Error ? error.message : 'Unknown error'
+                    }`,
+                );
+            }
+        }
+
         return {
             pass: found,
             student: {
                 Roll_No: studentWithUser.Roll_No,
                 Name: studentWithUser.user?.Name ?? '—',
                 Block_Id: studentWithUser.Block_Id,
-                Photo_Url: studentWithUser.Photo_Url ?? null,
+                Photo_Url: photoUrl,
             },
         };
     }

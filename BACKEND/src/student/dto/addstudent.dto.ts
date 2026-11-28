@@ -1,7 +1,12 @@
-import {IsString,IsEmail,IsNotEmpty,MinLength} from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+} from 'class-validator';
 
 export class AddStudentDto {
-
   @IsString()
   @IsNotEmpty()
   Name!: string;
@@ -40,6 +45,7 @@ export class AddStudentDto {
   @IsNotEmpty()
   Parent_Phone!: string;
 
+  @IsOptional()
   @IsString()
   Photo_Url?: string;
 }

@@ -14,6 +14,9 @@
 - **Frontend:** Built and distributed via Expo Application Services (EAS Build APKs & EAS OTA updates).
 - **Security:** Fully hardened — strict block-level tenant isolation, role guards, JWT authentication, and HMAC scanner verification.
 
+### Student profile photos
+Place each student photo in the configured public Google Drive folder, named with the student's roll number and a `.png` or `.jpeg` extension (for example, `S20240010032.png`). The backend looks up that filename when adding a student. Configure `GOOGLE_DRIVE_API_KEY` in the backend environment, enable the Google Drive API for that key, and ensure the folder and photos are viewable by anyone with the link. Restrict the API key to the Drive API and the backend's allowed server addresses.
+
 ---
 
 ## 📖 Overview
